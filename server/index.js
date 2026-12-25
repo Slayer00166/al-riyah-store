@@ -17,22 +17,24 @@ if (fs.existsSync(envPath)) {
 }
 
 const port = Number(process.env.PORT) || 8787;
-const db = openDatabase();
+const db = await openDatabase();
 const app = createApp({ db });
 
 const server = app.listen(port, () => {
   console.log(`Al Riyah storefront is running at http://localhost:${port}`);
   console.log(`Studio dashboard: http://localhost:${port}/admin`);
+  console.log(`Database: ${process.env.TURSO_DATABASE_URL ? 'Turso' : 'local SQLite'}`);
+  console.log(`Uploads: ${process.env.BLOB_READ_WRITE_TOKEN ? 'Vercel Blob' : 'local disk'}`);
 });
 
 function shutdown() {
   server.close(() => {
-    try {
-      db.close();
-    } catch {
-      // The connection may already be closed.
-    }
-    process.exit(0);
+    Promise.resolve()
+      .then(() => db.close())
+      .catch(() => {
+        // The connection may already be closed.
+      })
+      .finally(() => process.exit(0));
   });
 }
 

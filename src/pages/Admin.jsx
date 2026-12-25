@@ -551,8 +551,8 @@ function ProductFormModal({ product, categories, onClose, onSaved }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (file.size > 6 * 1024 * 1024) {
-      setError('That image is larger than 6 MB. Please choose a smaller file.');
+    if (file.size > 4 * 1024 * 1024) {
+      setError('That image is larger than 4 MB. Please choose a smaller file.');
       return;
     }
     setUploading(true);
@@ -773,7 +773,7 @@ function ProductFormModal({ product, categories, onClose, onSaved }) {
                 {uploading ? <Loader2 size={15} className="spin" /> : <Upload size={15} />}
                 {uploading ? 'Uploading...' : 'Upload an image'}
               </button>
-              <small className="pform__hint">JPG, PNG, WEBP, GIF or AVIF up to 6 MB.</small>
+              <small className="pform__hint">JPG, PNG, WEBP, GIF or AVIF up to 4 MB.</small>
 
               <label className="field">
                 <span>Or paste an image URL *</span>

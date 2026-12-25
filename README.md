@@ -39,8 +39,11 @@ Copy `.env.example` to `.env` and adjust:
 | --- | --- | --- |
 | `PORT` | `8787` | Port for the Express server |
 | `DB_PATH` | `data/alriyah.db` | SQLite database file (created and seeded automatically) |
+| `TURSO_DATABASE_URL` | *(unset)* | Optional. When set, the app uses this hosted Turso (libSQL) database instead of the local file |
+| `TURSO_AUTH_TOKEN` | *(unset)* | Auth token for the Turso database |
+| `BLOB_READ_WRITE_TOKEN` | *(unset)* | Optional. When set, uploaded images go to Vercel Blob instead of `data/uploads/` |
 
-Uploaded images are stored in `data/uploads/` and served from `/uploads/...`.
+Locally, everything works with no configuration: SQLite on disk and uploaded images stored in `data/uploads/` (served from `/uploads/...`). On Vercel the same code switches to Turso and Vercel Blob automatically when those environment variables are present.
 
 ## How ordering works
 
@@ -56,7 +59,7 @@ Prices on the storefront are **indicative**: the real Al Riyah Instagram asks cl
 
 The studio is a public profile tool, so it opens directly with no password or account. Anyone who knows the `/admin` address can manage the collection and orders.
 
-- **Pieces** — search, add, edit and delete products; upload images (JPG, PNG, WEBP, GIF, AVIF up to 6 MB) or use a site path / https URL; set indicative price, sizes, badge, fabric, stock status (`in_stock`, `made_to_order`, `sold_out`) and an Instagram reel link.
+- **Pieces** — search, add, edit and delete products; upload images (JPG, PNG, WEBP, GIF, AVIF up to 4 MB) or use a site path / https URL; set indicative price, sizes, badge, fabric, stock status (`in_stock`, `made_to_order`, `sold_out`) and an Instagram reel link.
 - **Orders** — review customer details, items and indicatives; move status through `new → confirmed → shipped → completed` (or `cancelled`); delete orders.
 
 Deleting a piece keeps the item snapshot on historical orders intact (`product_id` becomes `NULL`). Sold-out pieces cannot be added to the bag or ordered.
@@ -79,6 +82,28 @@ Deleting a piece keeps the item snapshot on historical orders intact (`product_i
 
 All routes are public — there is no login or session.
 
+## Deploying to Vercel
+
+Vercel's filesystem is ephemeral, so the production setup swaps both local storage pieces for hosted ones. The code supports this out of the box:
+
+- **Database** — [Turso](https://turso.tech) (hosted libSQL) when `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set; tables and the starter collection are created automatically on first request.
+- **Uploads** — [Vercel Blob](https://vercel.com/docs/vercel-blob) when `BLOB_READ_WRITE_TOKEN` is set; uploaded files get a public Blob URL saved as the product image.
+- **Frontend** — `vite build` output in `dist/`, served from Vercel's CDN.
+- **API** — one serverless function at `api/index.js` wrapping the same Express app; `vercel.json` rewrites `/api/*` to it and handles SPA deep links like `/admin` with a fallback to `index.html`.
+
+Steps:
+
+1. **Create the Turso database** at <https://turso.tech> (or `turso db create al-riyah` with the Turso CLI), then copy the database URL (`libsql://...`) and create a token (`turso db tokens create al-riyah`).
+2. **Create a Vercel Blob store** in your Vercel dashboard: **Storage → Create → Blob**. Copy its `BLOB_READ_WRITE_TOKEN` (it is also added to a project automatically when you connect the store).
+3. **Import the repository** at <https://vercel.com/new> (`Slayer00166/al-riyah-store`). Vercel detects Vite; keep the default build command (`vite build`) and output directory (`dist`).
+4. **Add environment variables** in the project's **Settings → Environment Variables** (for Production and Preview):
+   - `TURSO_DATABASE_URL`
+   - `TURSO_AUTH_TOKEN`
+   - `BLOB_READ_WRITE_TOKEN`
+5. **Deploy**, then open `https://<your-project>.vercel.app` and `/admin`. The first API request creates the tables and seeds the collection in Turso.
+
+Uploads are capped at 4 MB (Vercel Functions accept request bodies up to 4.5 MB).
+
 ## Tests
 
 ```bash
@@ -90,10 +115,12 @@ Runs the backend API suite (`server/app.test.js`) against an in-memory database:
 ## Project structure
 
 ```
+api/
+  index.js       Vercel Function entry that lazily boots the Express app
 server/
-  index.js       Express entry point (loads .env, starts on PORT)
+  index.js       Local Express entry point (loads .env, starts on PORT)
   app.js         API routes, uploads, static hosting
-  db.js          SQLite schema, products, orders
+  db.js          SQLite / Turso data layer, products, orders
   seed-data.js   Initial collection (real Instagram pieces and images)
   app.test.js    API test suite
 src/
@@ -106,6 +133,7 @@ src/
 public/
   images/instagram/   Real photos from the @al_riyah profile
   favicon.svg
+vercel.json      Rewrites for /api/* and SPA deep links, function bundle excludes
 ```
 
 ## Credits & notes
@@ -113,5 +141,5 @@ public/
 - Brand facts, bio, highlights, stats and photos come from the public [Al Riyah Instagram profile](https://www.instagram.com/al_riyah/).
 - WhatsApp number and ordering flow ("share a picture of the article for price and details") come from the brand's public captions.
 - Prices, product descriptions and the seeded catalogue are an editable starting point, not official price lists.
-- For production, serve over HTTPS. The SQLite file plus uploads live on local disk — use a persistent disk or a managed database if you deploy to an ephemeral host.
+- For production, serve over HTTPS. Locally the SQLite file and uploads live on disk; on a serverless host use Turso and Vercel Blob as described under [Deploying to Vercel](#deploying-to-vercel).
 - The studio has no password by design; keep the `/admin` link private if you do not want visitors to edit the collection.

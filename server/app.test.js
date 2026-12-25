@@ -33,7 +33,7 @@ async function call(method, route, { body, headers = {} } = {}) {
 before(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'al-riyah-test-'));
   uploadsDir = path.join(tempDir, 'uploads');
-  db = openDatabase({ dbPath: ':memory:', seed: true });
+  db = await openDatabase({ dbPath: ':memory:', seed: true });
   const app = createApp({
     db,
     uploadsDir,

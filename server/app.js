@@ -1,5 +1,6 @@
 import express from 'express';
 import multer from 'multer';
+import { put } from '@vercel/blob';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -106,7 +107,7 @@ export function createApp({
 } = {}) {
   if (!db) throw new Error('createApp requires a database connection.');
 
-  fs.mkdirSync(uploadsDir, { recursive: true });
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN || '';
 
   const app = express();
   app.disable('x-powered-by');
@@ -118,16 +119,25 @@ export function createApp({
     next();
   });
 
-  const storage = multer.diskStorage({
-    destination: (_req, _file, callback) => callback(null, uploadsDir),
-    filename: (_req, file, callback) => {
-      const extension = IMAGE_TYPES[file.mimetype] || 'jpg';
-      callback(null, `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${extension}`);
-    },
-  });
+  const storage = blobToken
+    ? multer.memoryStorage()
+    : multer.diskStorage({
+        destination: (_req, _file, callback) => {
+          try {
+            fs.mkdirSync(uploadsDir, { recursive: true });
+            callback(null, uploadsDir);
+          } catch (error) {
+            callback(error);
+          }
+        },
+        filename: (_req, file, callback) => {
+          const extension = IMAGE_TYPES[file.mimetype] || 'jpg';
+          callback(null, `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${extension}`);
+        },
+      });
   const upload = multer({
     storage,
-    limits: { fileSize: 6 * 1024 * 1024, files: 1 },
+    limits: { fileSize: 4 * 1024 * 1024, files: 1 },
     fileFilter: (_req, file, callback) => {
       if (!IMAGE_TYPES[file.mimetype]) {
         return callback(new ValidationError('Please upload a JPG, PNG, WEBP, GIF or AVIF image.'));
@@ -142,10 +152,10 @@ export function createApp({
     res.json({ ok: true, service: 'al-riyah-storefront', time: new Date().toISOString() });
   });
 
-  app.get('/api/products', (req, res) => {
+  app.get('/api/products', async (req, res) => {
     const category = cleanString(req.query.category, 60).toLowerCase();
     const query = cleanString(req.query.q, 80).toLowerCase();
-    let products = listProducts(db);
+    let products = await listProducts(db);
     if (category && category !== 'all') {
       products = products.filter((product) => product.category.toLowerCase() === category);
     }
@@ -160,46 +170,61 @@ export function createApp({
     res.json({ products });
   });
 
-  app.get('/api/products/:id', (req, res) => {
-    const product = getProduct(db, req.params.id);
+  app.get('/api/products/:id', async (req, res) => {
+    const product = await getProduct(db, req.params.id);
     if (!product) return res.status(404).json({ error: 'Piece not found.' });
     return res.json({ product });
   });
 
   app.post('/api/admin/upload', (req, res, next) => {
-    upload.single('image')(req, res, (error) => {
+    upload.single('image')(req, res, async (error) => {
       if (error) return next(error);
       if (!req.file) return res.status(400).json({ error: 'Please choose an image to upload.' });
-      return res.status(201).json({ url: `/uploads/${req.file.filename}` });
+      try {
+        if (blobToken) {
+          const extension = IMAGE_TYPES[req.file.mimetype] || 'jpg';
+          const filename = `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${extension}`;
+          const blob = await put(`uploads/${filename}`, req.file.buffer, {
+            access: 'public',
+            contentType: req.file.mimetype,
+            addRandomSuffix: false,
+            token: blobToken,
+          });
+          return res.status(201).json({ url: blob.url });
+        }
+        return res.status(201).json({ url: `/uploads/${req.file.filename}` });
+      } catch (uploadError) {
+        return next(uploadError);
+      }
     });
   });
 
-  app.post('/api/admin/products', (req, res) => {
+  app.post('/api/admin/products', async (req, res) => {
     const input = normalizeProductInput(req.body);
-    const product = createProduct(db, input);
+    const product = await createProduct(db, input);
     res.status(201).json({ product });
   });
 
-  app.put('/api/admin/products/:id', (req, res) => {
+  app.put('/api/admin/products/:id', async (req, res) => {
     const input = normalizeProductInput(req.body);
-    const product = updateProduct(db, req.params.id, input);
+    const product = await updateProduct(db, req.params.id, input);
     if (!product) return res.status(404).json({ error: 'Piece not found.' });
     return res.json({ product });
   });
 
-  app.delete('/api/admin/products/:id', (req, res) => {
-    const product = deleteProduct(db, req.params.id);
+  app.delete('/api/admin/products/:id', async (req, res) => {
+    const product = await deleteProduct(db, req.params.id);
     if (!product) return res.status(404).json({ error: 'Piece not found.' });
     return res.json({ deleted: true, id: product.id });
   });
 
-  app.post('/api/orders', (req, res) => {
-    const order = createOrder(db, req.body || {});
+  app.post('/api/orders', async (req, res) => {
+    const order = await createOrder(db, req.body || {});
     res.status(201).json({ order });
   });
 
-  app.get('/api/admin/orders', (_req, res) => {
-    const orders = listOrders(db);
+  app.get('/api/admin/orders', async (_req, res) => {
+    const orders = await listOrders(db);
     res.json({
       orders,
       statuses: ORDER_STATUSES,
@@ -211,14 +236,14 @@ export function createApp({
     });
   });
 
-  app.patch('/api/admin/orders/:id', (req, res) => {
-    const order = updateOrderStatus(db, req.params.id, String(req.body?.status || ''));
+  app.patch('/api/admin/orders/:id', async (req, res) => {
+    const order = await updateOrderStatus(db, req.params.id, String(req.body?.status || ''));
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     return res.json({ order });
   });
 
-  app.delete('/api/admin/orders/:id', (req, res) => {
-    const order = deleteOrder(db, req.params.id);
+  app.delete('/api/admin/orders/:id', async (req, res) => {
+    const order = await deleteOrder(db, req.params.id);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     return res.json({ deleted: true, id: order.id });
   });
@@ -247,7 +272,7 @@ export function createApp({
       return res.status(error.status || 400).json({ error: error.message });
     }
     if (error?.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'Image is too large. Please upload one under 6 MB.' });
+      return res.status(400).json({ error: 'Image is too large. Please upload one under 4 MB.' });
     }
     if (error?.code === 'LIMIT_UNEXPECTED_FILE' || error?.code === 'LIMIT_FILE_COUNT') {
       return res.status(400).json({ error: 'Please upload one image at a time.' });
