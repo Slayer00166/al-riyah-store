@@ -24,7 +24,7 @@ const server = app.listen(port, () => {
   console.log(`Al Riyah storefront is running at http://localhost:${port}`);
   console.log(`Studio dashboard: http://localhost:${port}/admin`);
   console.log(`Database: ${process.env.TURSO_DATABASE_URL ? 'Turso' : 'local SQLite'}`);
-  console.log(`Uploads: ${process.env.BLOB_READ_WRITE_TOKEN ? 'Vercel Blob' : 'local disk'}`);
+  console.log(`Uploads: ${process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? 'Vercel Blob' : 'local disk'}`);
 });
 
 function shutdown() {

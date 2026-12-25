@@ -108,6 +108,7 @@ export function createApp({
   if (!db) throw new Error('createApp requires a database connection.');
 
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN || '';
+  const useBlob = Boolean(blobToken || process.env.BLOB_STORE_ID);
 
   const app = express();
   app.disable('x-powered-by');
@@ -119,7 +120,7 @@ export function createApp({
     next();
   });
 
-  const storage = blobToken
+  const storage = useBlob
     ? multer.memoryStorage()
     : multer.diskStorage({
         destination: (_req, _file, callback) => {
@@ -181,15 +182,16 @@ export function createApp({
       if (error) return next(error);
       if (!req.file) return res.status(400).json({ error: 'Please choose an image to upload.' });
       try {
-        if (blobToken) {
+        if (useBlob) {
           const extension = IMAGE_TYPES[req.file.mimetype] || 'jpg';
           const filename = `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${extension}`;
-          const blob = await put(`uploads/${filename}`, req.file.buffer, {
+          const blobOptions = {
             access: 'public',
             contentType: req.file.mimetype,
             addRandomSuffix: false,
-            token: blobToken,
-          });
+          };
+          if (blobToken) blobOptions.token = blobToken;
+          const blob = await put(`uploads/${filename}`, req.file.buffer, blobOptions);
           return res.status(201).json({ url: blob.url });
         }
         return res.status(201).json({ url: `/uploads/${req.file.filename}` });

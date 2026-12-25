@@ -4,3 +4,6 @@ data/
 .env
 .tools/
 *.log
+
+.vercel
+.env*

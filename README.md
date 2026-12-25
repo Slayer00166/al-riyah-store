@@ -41,7 +41,8 @@ Copy `.env.example` to `.env` and adjust:
 | `DB_PATH` | `data/alriyah.db` | SQLite database file (created and seeded automatically) |
 | `TURSO_DATABASE_URL` | *(unset)* | Optional. When set, the app uses this hosted Turso (libSQL) database instead of the local file |
 | `TURSO_AUTH_TOKEN` | *(unset)* | Auth token for the Turso database |
-| `BLOB_READ_WRITE_TOKEN` | *(unset)* | Optional. When set, uploaded images go to Vercel Blob instead of `data/uploads/` |
+| `BLOB_READ_WRITE_TOKEN` | *(unset)* | Optional. Blob store token for uploads (alternative to the OIDC connection below) |
+| `BLOB_STORE_ID` | *(unset)* | Optional. Set automatically when a Vercel Blob store is connected; uploads go to Vercel Blob using Vercel OIDC |
 
 Locally, everything works with no configuration: SQLite on disk and uploaded images stored in `data/uploads/` (served from `/uploads/...`). On Vercel the same code switches to Turso and Vercel Blob automatically when those environment variables are present.
 
@@ -87,7 +88,7 @@ All routes are public — there is no login or session.
 Vercel's filesystem is ephemeral, so the production setup swaps both local storage pieces for hosted ones. The code supports this out of the box:
 
 - **Database** — [Turso](https://turso.tech) (hosted libSQL) when `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are set; tables and the starter collection are created automatically on first request.
-- **Uploads** — [Vercel Blob](https://vercel.com/docs/vercel-blob) when `BLOB_READ_WRITE_TOKEN` is set; uploaded files get a public Blob URL saved as the product image.
+- **Uploads** — [Vercel Blob](https://vercel.com/docs/vercel-blob) when a Blob store is connected (`BLOB_STORE_ID`, OIDC) or `BLOB_READ_WRITE_TOKEN` is set; uploaded files get a public Blob URL saved as the product image.
 - **Frontend** — `vite build` output in `dist/`, served from Vercel's CDN.
 - **API** — one serverless function at `api/index.js` wrapping the same Express app; `vercel.json` rewrites `/api/*` to it and handles SPA deep links like `/admin` with a fallback to `index.html`.
 
