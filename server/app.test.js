@@ -417,6 +417,90 @@ test('sold-out pieces cannot be ordered and stock status is editable', async () 
   });
 });
 
+test('stock quantities drive availability, ordering limits and the public catalogue', async () => {
+  const payload = {
+    name: 'Test Stock Kaftan',
+    category: 'Test',
+    price: 7000,
+    description: 'A stock-management fixture created by the automated test suite.',
+    sizes: ['One Size'],
+    image_url: '/images/instagram/highlight-05.jpg',
+    stock_status: 'in_stock',
+    stock_quantity: 2,
+  };
+
+  const anonymous = await call('PATCH', '/api/admin/products/1/stock', { body: { stock_quantity: 5 } });
+  assert.equal(anonymous.response.status, 401);
+
+  const created = await callAdmin('POST', '/api/admin/products', { body: payload });
+  assert.equal(created.response.status, 201);
+  const id = created.data.product.id;
+  assert.equal(created.data.product.stock_quantity, 2);
+
+  const badStatus = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: { stock_status: 'mostly-here' } });
+  assert.equal(badStatus.response.status, 400);
+
+  const badQuantity = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: { stock_quantity: -1 } });
+  assert.equal(badQuantity.response.status, 400);
+  const fractional = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: { stock_quantity: 1.5 } });
+  assert.equal(fractional.response.status, 400);
+
+  const emptyBody = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: {} });
+  assert.equal(emptyBody.response.status, 400);
+
+  const tooMany = await call('POST', '/api/orders', {
+    body: {
+      customer: { name: 'Ayesha Khan', city: 'Lahore' },
+      items: [{ productId: id, size: 'One Size', quantity: 3 }],
+    },
+  });
+  assert.equal(tooMany.response.status, 400);
+  assert.match(tooMany.data.error, /only 2/i);
+
+  const outOfStock = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: { stock_quantity: 0 } });
+  assert.equal(outOfStock.response.status, 200);
+  assert.equal(outOfStock.data.product.stock_quantity, 0);
+
+  const publicPiece = await call('GET', `/api/products/${id}`);
+  assert.equal(publicPiece.response.status, 200);
+  assert.equal(publicPiece.data.product.stock_quantity, 0);
+
+  const blocked = await call('POST', '/api/orders', {
+    body: {
+      customer: { name: 'Ayesha Khan', city: 'Lahore' },
+      items: [{ productId: id, size: 'One Size', quantity: 1 }],
+    },
+  });
+  assert.equal(blocked.response.status, 400);
+  assert.match(blocked.data.error, /sold out/i);
+
+  const restocked = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: { stock_quantity: 2 } });
+  assert.equal(restocked.response.status, 200);
+
+  const ordered = await call('POST', '/api/orders', {
+    body: {
+      customer: { name: 'Ayesha Khan', city: 'Lahore' },
+      items: [{ productId: id, size: 'One Size', quantity: 2 }],
+    },
+  });
+  assert.equal(ordered.response.status, 201);
+
+  const untracked = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: { stock_quantity: null } });
+  assert.equal(untracked.response.status, 200);
+  assert.equal(untracked.data.product.stock_quantity, null);
+
+  const markedSoldOut = await callAdmin('PATCH', `/api/admin/products/${id}/stock`, { body: { stock_status: 'sold_out' } });
+  assert.equal(markedSoldOut.response.status, 200);
+  assert.equal(markedSoldOut.data.product.stock_status, 'sold_out');
+
+  const missing = await callAdmin('PATCH', '/api/admin/products/99999/stock', { body: { stock_quantity: 1 } });
+  assert.equal(missing.response.status, 404);
+
+  await callAdmin('DELETE', `/api/admin/orders/${ordered.data.order.id}`);
+  const removed = await callAdmin('DELETE', `/api/admin/products/${id}`);
+  assert.equal(removed.response.status, 200);
+});
+
 test('deleting a product keeps historical order item details intact', async () => {
   const products = (await call('GET', '/api/products')).data.products;
   const piece = products.find((product) => product.name === 'Surkh Ajrak Applique Kurta');

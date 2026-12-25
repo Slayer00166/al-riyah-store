@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Boxes,
   ChevronDown,
   ClipboardList,
   Eye,
@@ -193,6 +194,10 @@ export default function Header() {
                       <Link className="admin-menu__link" to="/admin?tab=customers" onClick={closeAdminMenu}>
                         <Users size={16} />
                         <span>Customers</span>
+                      </Link>
+                      <Link className="admin-menu__link" to="/admin?tab=stock" onClick={closeAdminMenu}>
+                        <Boxes size={16} />
+                        <span>Stock &amp; availability</span>
                       </Link>
                       <Link className="admin-menu__link" to="/admin?tab=products" onClick={closeAdminMenu}>
                         <Package size={16} />

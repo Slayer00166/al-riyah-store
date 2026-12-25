@@ -54,6 +54,9 @@ export const api = {
   updateProduct(id, payload) {
     return request(`/api/admin/products/${id}`, { method: 'PUT', body: payload });
   },
+  updateProductStock(id, payload) {
+    return request(`/api/admin/products/${id}/stock`, { method: 'PATCH', body: payload });
+  },
   deleteProduct(id) {
     return request(`/api/admin/products/${id}`, { method: 'DELETE' });
   },

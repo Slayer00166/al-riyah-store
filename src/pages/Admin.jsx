@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Boxes,
   Check,
   ClipboardList,
   Eye,
@@ -10,6 +11,7 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Minus,
   Package,
   Pencil,
   Plus,
@@ -22,7 +24,7 @@ import {
 import { SITE } from '../data/site.js';
 import { useStore } from '../context/StoreContext.jsx';
 import { api } from '../lib/api.js';
-import { formatDateTime, formatPKR, stockLabel } from '../lib/format.js';
+import { formatDateTime, formatPKR, hasTrackedStock, isSoldOut, stockLabel } from '../lib/format.js';
 import { Rosette } from '../components/Glyphs.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 
@@ -34,7 +36,7 @@ const ORDER_STATUS_LABELS = {
   cancelled: 'Cancelled',
 };
 
-const STUDIO_TABS = ['products', 'orders', 'customers'];
+const STUDIO_TABS = ['products', 'stock', 'orders', 'customers'];
 
 const EMPTY_PRODUCT = {
   name: '',
@@ -46,6 +48,7 @@ const EMPTY_PRODUCT = {
   badge: '',
   image_url: '',
   stock_status: 'in_stock',
+  stock_quantity: '',
   instagram_url: '',
 };
 
@@ -233,6 +236,7 @@ function Studio() {
   const [deleteProductTarget, setDeleteProductTarget] = useState(null);
   const [deleteOrderTarget, setDeleteOrderTarget] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [stockSavingId, setStockSavingId] = useState(null);
 
   const loadOrders = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setOrdersLoading(true);
@@ -319,6 +323,28 @@ function Studio() {
     }
   }
 
+  async function handleStockUpdate(product, payload) {
+    if (stockSavingId) return;
+    setStockSavingId(product.id);
+    try {
+      const data = await api.updateProductStock(product.id, payload);
+      await refreshProducts({ quiet: true });
+      if (payload.stock_status && !('stock_quantity' in payload)) {
+        showToast(`${product.name} marked ${stockLabel(payload.stock_status).toLowerCase()}`);
+      } else if (payload.stock_quantity === null) {
+        showToast(`${product.name} is no longer quantity-tracked`);
+      } else {
+        showToast(`${product.name}: ${payload.stock_quantity} on hand`);
+      }
+      return data.product;
+    } catch (error) {
+      handleStudioError(error, 'Could not update the stock');
+      return null;
+    } finally {
+      setStockSavingId(null);
+    }
+  }
+
   const categories = useMemo(() => {
     const found = new Set(['Shawls', 'Suits & Sets', 'Sarees', 'Kaftans', 'Fabrics']);
     products.forEach((product) => found.add(product.category));
@@ -385,15 +411,31 @@ function Studio() {
     );
   }, [customers, search]);
 
-  const inStockCount = products.filter((product) => product.stock_status === 'in_stock').length;
+  const inStockCount = products.filter((product) => product.stock_status === 'in_stock' && !isSoldOut(product)).length;
+  const trackedCount = products.filter((product) => hasTrackedStock(product)).length;
+  const lowStockCount = products.filter(
+    (product) =>
+      product.stock_status === 'in_stock' &&
+      hasTrackedStock(product) &&
+      Number(product.stock_quantity) > 0 &&
+      Number(product.stock_quantity) <= 3,
+  ).length;
+  const unitsOnHand = products.reduce(
+    (sum, product) =>
+      sum + (product.stock_status === 'in_stock' && hasTrackedStock(product) ? Number(product.stock_quantity) : 0),
+    0,
+  );
   const newOrders = orders.filter((order) => order.status === 'new').length;
   const searchPlaceholder =
     tab === 'products'
       ? 'Search pieces...'
-      : tab === 'orders'
-        ? 'Search orders, names, cities...'
-        : 'Search customers, phones, cities...';
-  const searchLabel = tab === 'products' ? 'Search pieces' : tab === 'orders' ? 'Search orders' : 'Search customers';
+      : tab === 'stock'
+        ? 'Search stock by piece or category...'
+        : tab === 'orders'
+          ? 'Search orders, names, cities...'
+          : 'Search customers, phones, cities...';
+  const searchLabel =
+    tab === 'products' ? 'Search pieces' : tab === 'stock' ? 'Search stock' : tab === 'orders' ? 'Search orders' : 'Search customers';
 
   return (
     <div className="adm">
@@ -483,6 +525,18 @@ function Studio() {
               <Package size={17} />
               Pieces
               <span>{products.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'stock'}
+              className={`adm__tab ${tab === 'stock' ? 'is-active' : ''}`}
+              onClick={() => selectTab('stock')}
+              data-testid="admin-tab-stock"
+            >
+              <Boxes size={17} />
+              Stock
+              <span>{trackedCount}</span>
             </button>
             <button
               type="button"
@@ -587,7 +641,15 @@ function Studio() {
                       <small>Indicative</small>
                     </div>
                     <div className="adm-cell" data-label="Availability">
-                      <span className={`adm-stock adm-stock--${product.stock_status}`}>{stockLabel(product.stock_status)}</span>
+                      <span className={`adm-stock adm-stock--${isSoldOut(product) ? 'sold_out' : product.stock_status}`}>
+                        {stockLabel(isSoldOut(product) ? 'sold_out' : product.stock_status)}
+                      </span>
+                      {product.stock_status === 'in_stock' &&
+                        (hasTrackedStock(product) ? (
+                          <small>{Number(product.stock_quantity)} on hand</small>
+                        ) : (
+                          <small>Quantity not tracked</small>
+                        ))}
                       {!product.image_url?.startsWith('/images/instagram/') && !product.image_url?.startsWith('/uploads/') && (
                         <small className="adm-warn">External image</small>
                       )}
@@ -613,6 +675,77 @@ function Studio() {
                       </button>
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === 'stock' && (
+          <section className="adm-panel" aria-label="Stock management">
+            <div className="adm-stockbar">
+              <div>
+                <span>Units on hand</span>
+                <strong data-testid="stock-total-units">{unitsOnHand}</strong>
+              </div>
+              <div>
+                <span>Pieces with tracked stock</span>
+                <strong>
+                  {trackedCount} <small>/ {products.length}</small>
+                </strong>
+              </div>
+              <div>
+                <span>Low stock · 3 or fewer</span>
+                <strong className={lowStockCount > 0 ? 'is-low' : ''} data-testid="stock-low-count">
+                  {lowStockCount}
+                </strong>
+              </div>
+            </div>
+
+            {productsLoading && products.length === 0 && (
+              <div className="adm-empty">
+                <Loader2 size={24} className="spin" />
+                <p>Loading your stock...</p>
+              </div>
+            )}
+
+            {!productsLoading && productsError && (
+              <div className="adm-empty">
+                <p>{productsError}</p>
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => refreshProducts()}>
+                  Try again
+                </button>
+              </div>
+            )}
+
+            {!productsLoading && !productsError && filteredProducts.length === 0 && (
+              <div className="adm-empty">
+                <Boxes size={26} />
+                <h3>{products.length === 0 ? 'Nothing in stock yet.' : 'No pieces match that search.'}</h3>
+                <p>
+                  {products.length === 0
+                    ? 'Add your first piece, then set how many units you have and its availability here.'
+                    : 'Try a different piece name or category.'}
+                </p>
+              </div>
+            )}
+
+            {filteredProducts.length > 0 && (
+              <div className="adm-list">
+                <div className="adm-row adm-row--head adm-row--stock" aria-hidden="true">
+                  <span>Piece</span>
+                  <span>Availability</span>
+                  <span>Units on hand</span>
+                  <span>Actions</span>
+                </div>
+                {filteredProducts.map((product) => (
+                  <StockRow
+                    key={product.id}
+                    product={product}
+                    busy={stockSavingId === product.id}
+                    onPatch={handleStockUpdate}
+                    onDelete={setDeleteProductTarget}
+                  />
                 ))}
               </div>
             )}
@@ -847,6 +980,137 @@ function Studio() {
   );
 }
 
+function StockRow({ product, busy, onPatch, onDelete }) {
+  const tracked = hasTrackedStock(product);
+  const quantity = tracked ? Number(product.stock_quantity) : null;
+  const [value, setValue] = useState(tracked ? String(quantity) : '');
+
+  useEffect(() => {
+    setValue(hasTrackedStock(product) ? String(product.stock_quantity) : '');
+  }, [product.id, product.stock_quantity]);
+
+  function commit(next) {
+    if (busy) return;
+    if (next === null) {
+      if (tracked) onPatch(product, { stock_quantity: null });
+      return;
+    }
+    const num = Math.trunc(Number(next));
+    if (!Number.isFinite(num) || num < 0 || num > 100000) return;
+    if (tracked && num === quantity) return;
+    onPatch(product, { stock_quantity: num });
+  }
+
+  function handleBlur() {
+    const text = String(value).trim();
+    if (text === '') {
+      commit(null);
+      return;
+    }
+    const num = Number(text);
+    if (!Number.isInteger(num) || num < 0 || num > 100000) {
+      setValue(tracked ? String(quantity) : '');
+      return;
+    }
+    commit(num);
+  }
+
+  const showsSoldOut = product.stock_status === 'in_stock' && tracked && quantity === 0;
+
+  return (
+    <div className="adm-row adm-row--stock" data-testid={`stock-row-${product.id}`}>
+      <div className="adm-piece">
+        <img src={product.image_url} alt="" loading="lazy" />
+        <div>
+          <h3>{product.name}</h3>
+          <p>
+            {product.category} · {product.sizes.length > 1 ? `${product.sizes.length} sizes` : product.sizes[0]}
+          </p>
+          <p className="adm-piece__fabric">{formatPKR(product.price)} indicative</p>
+        </div>
+      </div>
+
+      <div className="adm-cell" data-label="Availability">
+        <label className={`adm-status adm-status--${product.stock_status}`}>
+          <span className="sr-only">Availability for {product.name}</span>
+          <select
+            value={product.stock_status}
+            onChange={(event) => onPatch(product, { stock_status: event.target.value })}
+            disabled={busy}
+            data-testid={`stock-status-${product.id}`}
+          >
+            <option value="in_stock">In stock</option>
+            <option value="made_to_order">Made to order</option>
+            <option value="sold_out">Sold out</option>
+          </select>
+        </label>
+        {showsSoldOut && <small className="adm-warn">Shows as sold out on the site</small>}
+      </div>
+
+      <div className="adm-cell" data-label="Units on hand">
+        <div className="adm-qty">
+          <button
+            type="button"
+            onClick={() => commit((quantity ?? 0) - 1)}
+            disabled={busy || (tracked && quantity <= 0)}
+            aria-label={`Remove one unit of ${product.name}`}
+            data-testid={`stock-minus-${product.id}`}
+          >
+            <Minus size={14} />
+          </button>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={value}
+            placeholder="—"
+            onChange={(event) => setValue(event.target.value.replace(/[^\d]/g, ''))}
+            onBlur={handleBlur}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
+            disabled={busy}
+            aria-label={`Units on hand for ${product.name}`}
+            data-testid={`stock-qty-${product.id}`}
+          />
+          <button
+            type="button"
+            onClick={() => commit((quantity ?? 0) + 1)}
+            disabled={busy || (quantity !== null && quantity >= 100000)}
+            aria-label={`Add one unit of ${product.name}`}
+            data-testid={`stock-plus-${product.id}`}
+          >
+            <Plus size={14} />
+          </button>
+        </div>
+        <small>
+          {!tracked
+            ? 'Not tracked — add units'
+            : quantity === 0
+              ? 'No units left'
+              : quantity <= 3
+                ? 'Running low'
+                : `${quantity} in stock`}
+        </small>
+      </div>
+
+      <div className="adm-row__actions">
+        <button
+          type="button"
+          className="icon-btn icon-btn--danger"
+          onClick={() => onDelete(product)}
+          aria-label={`Delete ${product.name}`}
+          data-testid={`stock-delete-${product.id}`}
+        >
+          <Trash2 size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ProductFormModal({ product, categories, onClose, onSaved, onExpired }) {
   const isEdit = Boolean(product);
   const [values, setValues] = useState(() =>
@@ -861,6 +1125,7 @@ function ProductFormModal({ product, categories, onClose, onSaved, onExpired }) 
           badge: product.badge || '',
           image_url: product.image_url,
           stock_status: product.stock_status || 'in_stock',
+          stock_quantity: hasTrackedStock(product) ? String(product.stock_quantity) : '',
           instagram_url: product.instagram_url || '',
         }
       : { ...EMPTY_PRODUCT },
@@ -925,6 +1190,11 @@ function ProductFormModal({ product, categories, onClose, onSaved, onExpired }) 
       setError('Please add an image — upload a file or paste an image URL.');
       return;
     }
+    const stockText = String(values.stock_quantity).trim();
+    if (stockText !== '' && (!Number.isInteger(Number(stockText)) || Number(stockText) < 0 || Number(stockText) > 100000)) {
+      setError('Units on hand must be a whole number from 0 to 100,000, or left blank.');
+      return;
+    }
     setSaving(true);
     setError('');
     const payload = {
@@ -937,6 +1207,7 @@ function ProductFormModal({ product, categories, onClose, onSaved, onExpired }) 
       badge: values.badge,
       image_url: values.image_url,
       stock_status: values.stock_status,
+      stock_quantity: stockText === '' ? null : Number(stockText),
       instagram_url: values.instagram_url,
     };
     try {
@@ -1079,6 +1350,23 @@ function ProductFormModal({ product, categories, onClose, onSaved, onExpired }) 
                   </select>
                 </label>
               </div>
+
+              <label className="field">
+                <span>Units on hand (optional)</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={values.stock_quantity}
+                  onChange={(event) => update('stock_quantity', event.target.value)}
+                  placeholder="e.g. 6"
+                  data-testid="product-stock-quantity"
+                />
+                <small>
+                  Set how many you have ready to ship. At 0 the piece shows as sold out. Leave blank for made-to-order
+                  pieces.
+                </small>
+              </label>
 
               <label className="field">
                 <span>Instagram post or reel URL (optional)</span>

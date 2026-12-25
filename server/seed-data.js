@@ -10,6 +10,7 @@ export const seedProducts = [
     badge: 'Signature',
     image_url: '/images/instagram/02-Db9Y92IobcN-hero.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 6,
     instagram_url: 'https://www.instagram.com/reel/Db9Y92IobcN/',
   },
   {
@@ -23,6 +24,7 @@ export const seedProducts = [
     badge: 'Bestseller',
     image_url: '/images/instagram/10-DhGTgr9oCOc.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 2,
     instagram_url: 'https://www.instagram.com/reel/DhGTgr9oCOc/',
   },
   {
@@ -36,6 +38,7 @@ export const seedProducts = [
     badge: 'Heritage',
     image_url: '/images/instagram/01-DcloBuDI14J.jpg',
     stock_status: 'made_to_order',
+    stock_quantity: null,
     instagram_url: 'https://www.instagram.com/reel/DcloBuDI14J/',
   },
   {
@@ -49,6 +52,7 @@ export const seedProducts = [
     badge: 'Eid Edit',
     image_url: '/images/instagram/04-DhNxs-QI7cL.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 8,
     instagram_url: 'https://www.instagram.com/reel/DhNxs-QI7cL/',
   },
   {
@@ -62,6 +66,7 @@ export const seedProducts = [
     badge: '',
     image_url: '/images/instagram/05-DhNxskOoOBo.jpg',
     stock_status: 'made_to_order',
+    stock_quantity: null,
     instagram_url: 'https://www.instagram.com/reel/DhNxskOoOBo/',
   },
   {
@@ -75,6 +80,7 @@ export const seedProducts = [
     badge: 'Winter Edit',
     image_url: '/images/instagram/07-DhGW2dgIaIY.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 4,
     instagram_url: 'https://www.instagram.com/reel/DhGW2dgIaIY/',
   },
   {
@@ -88,6 +94,7 @@ export const seedProducts = [
     badge: 'Bestseller',
     image_url: '/images/instagram/08-DhGVCz5onfA.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 5,
     instagram_url: 'https://www.instagram.com/reel/DhGVCz5onfA/',
   },
   {
@@ -101,6 +108,7 @@ export const seedProducts = [
     badge: 'Winter Edit',
     image_url: '/images/instagram/11-Dg8PzB5TYVf.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 3,
     instagram_url: 'https://www.instagram.com/reel/Dg8PzB5TYVf/',
   },
   {
@@ -114,6 +122,7 @@ export const seedProducts = [
     badge: 'New',
     image_url: '/images/instagram/12-Dg8PkTfTz5n.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 5,
     instagram_url: 'https://www.instagram.com/reel/Dg8PkTfTz5n/',
   },
   {
@@ -127,6 +136,7 @@ export const seedProducts = [
     badge: 'Turmeric Dye',
     image_url: '/images/instagram/03-DZXOhkwo1x6.jpg',
     stock_status: 'in_stock',
+    stock_quantity: 10,
     instagram_url: 'https://www.instagram.com/reel/DZXOhkwo1x6/',
   },
 ];

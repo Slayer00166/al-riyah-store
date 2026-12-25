@@ -2,7 +2,7 @@
 
 A complete clothing storefront for **Al Riyah** (`@al_riyah`), built around the brand's real Instagram identity: hand-block Ajrak prints, natural dyes, "Made from Thar", and worldwide shipping from Islamabad.
 
-The site pairs an editorial storefront (hero, Instagram profile mirror, highlights, feed lookbook, craft story) with a small commerce backend: a SQLite database for pieces and orders, a shopping bag with checkout, WhatsApp hand-off using the number published in the brand's captions (**+92 321 9885516**), and a password-protected studio dashboard to add, edit and delete pieces and manage orders and customers. Shoppers browse and order freely; only the studio needs a sign-in.
+The site pairs an editorial storefront (hero, Instagram profile mirror, highlights, feed lookbook, craft story, and a dismissible time-aware greeting bar) with a small commerce backend: a SQLite database for pieces and orders, a shopping bag with checkout, WhatsApp hand-off using the number published in the brand's captions (**+92 321 9885516**), and a password-protected studio dashboard to add, edit and delete pieces and manage orders, customers and stock quantities. Shoppers browse and order freely; only the studio needs a sign-in.
 
 ## Quick start
 
@@ -56,7 +56,7 @@ The admin credentials are read **only on the server** from environment variables
 1. Shoppers browse the collection, filter by category and open any piece for details and sizes.
 2. One-size pieces can be quick-added; sized pieces ask for a size. The bag persists in `localStorage`.
 3. Checkout collects name, city, country (default Pakistan), optional phone and note.
-4. The order is saved to SQLite (`orders` + `order_items`) with server-side prices and an `AR-YYYYMMDD-XXXX` reference.
+4. The order is saved to SQLite (`orders` + `order_items`) with server-side prices and an `AR-YYYYMMDD-XXXX` reference; for pieces with tracked units, the requested quantity is checked against what is on hand.
 5. A confirmation panel offers a prefilled WhatsApp message containing the reference, items, quantities, subtotal and customer details. Nothing is charged online — the final quote is confirmed in chat.
 
 Prices on the storefront are **indicative**: the real Al Riyah Instagram asks clients to DM WhatsApp for prices, so seeded figures are placeholders that the studio can edit at any time.
@@ -66,11 +66,12 @@ Prices on the storefront are **indicative**: the real Al Riyah Instagram asks cl
 The storefront stays completely public — anyone can browse pieces and place orders without signing in. The studio itself sits behind a login:
 
 - **Signing in** — open the **Admin** dropdown in the storefront header and enter the admin ID and password (it takes you straight to orders and customers), or open `/admin` directly and use the sign-in card. Sessions last 12 hours in an `HttpOnly`, `SameSite=Lax` signed cookie (also `Secure` over HTTPS); signing in is rate limited to 10 attempts per 10 minutes per IP.
-- **Pieces** — search, add, edit and delete products; upload images (JPG, PNG, WEBP, GIF, AVIF up to 4 MB, verified by real file bytes) or use a site path / https URL; set indicative price, sizes, badge, fabric, stock status (`in_stock`, `made_to_order`, `sold_out`) and an Instagram reel link.
+- **Pieces** — search, add, edit and delete products; upload images (JPG, PNG, WEBP, GIF, AVIF up to 4 MB, verified by real file bytes) or use a site path / https URL; set indicative price, sizes, badge, fabric, stock status (`in_stock`, `made_to_order`, `sold_out`), units on hand and an Instagram reel link.
+- **Stock** — one line per piece with its availability and units on hand. Use −/+ or type a quantity, leave units blank for made-to-order pieces, and see totals for units on hand, tracked pieces and low stock (3 or fewer). At 0 units an `in_stock` piece shows as sold out on the site.
 - **Orders** — review customer details, items and indicatives; move status through `new → confirmed → shipped → completed` (or `cancelled`); delete orders.
 - **Customers** — every customer who ordered, grouped with phone, city, order count, references, indicative total and latest order.
 
-Deleting a piece keeps the item snapshot on historical orders intact (`product_id` becomes `NULL`). Sold-out pieces cannot be added to the bag or ordered.
+Deleting a piece keeps the item snapshot on historical orders intact (`product_id` becomes `NULL`). A piece is treated as sold out when it is marked `sold_out` or is `in_stock` with 0 units; sold-out pieces cannot be added to the bag or ordered, and the storefront flags pieces with 3 or fewer units as "Only N left".
 
 ## API overview
 
@@ -86,6 +87,7 @@ Deleting a piece keeps the item snapshot on historical orders intact (`product_i
 | `POST` | `/api/admin/upload` | Upload one image (`image` field) — needs a session |
 | `POST` | `/api/admin/products` | Create piece — needs a session |
 | `PUT` | `/api/admin/products/:id` | Update piece — needs a session |
+| `PATCH` | `/api/admin/products/:id/stock` | Change availability and/or units on hand — needs a session |
 | `DELETE` | `/api/admin/products/:id` | Delete piece — needs a session |
 | `GET` | `/api/admin/orders` | List orders and customer details — needs a session |
 | `PATCH` | `/api/admin/orders/:id` | Update order status — needs a session |
@@ -124,7 +126,7 @@ Uploads are capped at 4 MB (Vercel Functions accept request bodies up to 4.5 MB)
 npm test
 ```
 
-Runs the backend API suite (`server/app.test.js`) against an in-memory database: catalogue, studio login/session/logout, locked admin routes, forged and tampered cookies, login throttling, product CRUD, uploads, orders, sold-out handling and historical order snapshots. The suite uses its own throwaway credentials, never the real admin login.
+Runs the backend API suite (`server/app.test.js`) against an in-memory database: catalogue, studio login/session/logout, locked admin routes, forged and tampered cookies, login throttling, product CRUD, uploads, orders, stock quantity updates and ordering limits, sold-out handling and historical order snapshots. The suite uses its own throwaway credentials, never the real admin login.
 
 ## Project structure
 
@@ -139,7 +141,7 @@ server/
   app.test.js    API test suite
 src/
   pages/         Home storefront, Admin studio
-  components/    Hero, profile card, collection, product modal, cart drawer, craft, lookbook, concierge, footer
+  components/    Greeting bar, nav, hero, profile card, collection, product modal, cart drawer, craft, lookbook, concierge, footer
   context/       Store state (products, bag, toast, studio session)
   data/site.js   Brand facts, highlights, lookbook, WhatsApp helpers
   lib/           API client and formatters

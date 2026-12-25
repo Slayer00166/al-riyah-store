@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { SITE, whatsappLink } from '../data/site.js';
 import { useStore } from '../context/StoreContext.jsx';
-import { formatPKR, stockLabel } from '../lib/format.js';
+import { formatPKR, isSoldOut, maxOrderable, stockNote } from '../lib/format.js';
 
 export default function ProductModal({ product, onClose }) {
   const { addToCart } = useStore();
@@ -31,7 +31,8 @@ export default function ProductModal({ product, onClose }) {
     };
   }, [onClose]);
 
-  const soldOut = product.stock_status === 'sold_out';
+  const soldOut = isSoldOut(product);
+  const orderLimit = Math.max(1, maxOrderable(product));
 
   function handleAdd() {
     if (soldOut) return;
@@ -67,7 +68,8 @@ export default function ProductModal({ product, onClose }) {
 
         <div className="pmodal__body">
           <p className="pmodal__cat">
-            {product.category} · <span className={`stock stock--${product.stock_status}`}>{stockLabel(product.stock_status)}</span>
+            {product.category} ·{' '}
+            <span className={`stock stock--${soldOut ? 'sold_out' : product.stock_status}`}>{stockNote(product)}</span>
           </p>
           <h2 id="pmodal-title">{product.name}</h2>
 
@@ -127,8 +129,8 @@ export default function ProductModal({ product, onClose }) {
               <span data-testid="modal-qty">{quantity}</span>
               <button
                 type="button"
-                onClick={() => setQuantity((value) => Math.min(10, value + 1))}
-                disabled={quantity >= 10}
+                onClick={() => setQuantity((value) => Math.min(orderLimit, value + 1))}
+                disabled={quantity >= orderLimit}
                 aria-label="Increase quantity"
               >
                 <Plus size={15} />

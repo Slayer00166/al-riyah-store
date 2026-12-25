@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
-import { cartKey } from '../lib/format.js';
+import { cartKey, hasTrackedStock, isSoldOut } from '../lib/format.js';
 
 const CART_KEY = 'al_riyah_cart_v1';
 const StoreContext = createContext(null);
@@ -115,7 +115,7 @@ export function StoreProvider({ children }) {
     setCart((current) => {
       const next = current.filter((entry) => {
         const product = byId.get(entry.productId);
-        return Boolean(product) && product.stock_status !== 'sold_out' && product.sizes.includes(entry.size);
+        return Boolean(product) && !isSoldOut(product) && product.sizes.includes(entry.size);
       });
       return next.length === current.length ? current : next;
     });
@@ -123,19 +123,27 @@ export function StoreProvider({ children }) {
 
   const addToCart = useCallback(
     (product, size, quantity = 1, { openCart = false } = {}) => {
-      if (!product || product.stock_status === 'sold_out') return;
+      if (!product || isSoldOut(product)) return;
       const chosenSize = size && product.sizes.includes(size) ? size : product.sizes[0];
+      const limit =
+        product.stock_status === 'in_stock' && hasTrackedStock(product)
+          ? Math.min(20, Number(product.stock_quantity))
+          : 20;
+      if (limit < 1) return;
       const key = cartKey(product.id, chosenSize);
       setCart((current) => {
         const existing = current.find((entry) => cartKey(entry.productId, entry.size) === key);
         if (existing) {
           return current.map((entry) =>
             cartKey(entry.productId, entry.size) === key
-              ? { ...entry, quantity: Math.min(20, entry.quantity + quantity) }
+              ? { ...entry, quantity: Math.min(limit, entry.quantity + quantity) }
               : entry,
           );
         }
-        return [...current, { productId: product.id, size: chosenSize, quantity: Math.min(20, Math.max(1, quantity)) }];
+        return [
+          ...current,
+          { productId: product.id, size: chosenSize, quantity: Math.min(limit, Math.max(1, quantity)) },
+        ];
       });
       showToast(`${product.name} added to your bag`);
       if (openCart) setCartOpen(true);

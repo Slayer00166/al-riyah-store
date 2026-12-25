@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, Minus, Plus, ShieldCheck, Shoppi
 import { SITE, whatsappLink } from '../data/site.js';
 import { useStore } from '../context/StoreContext.jsx';
 import { api } from '../lib/api.js';
-import { formatPKR, stockLabel } from '../lib/format.js';
+import { formatPKR, hasTrackedStock, isSoldOut, stockNote } from '../lib/format.js';
 import { WhatsAppGlyph } from './Glyphs.jsx';
 
 const EMPTY_FORM = { name: '', phone: '', city: '', country: 'Pakistan', note: '' };
@@ -218,8 +218,12 @@ export default function CartDrawer() {
                         <p className="cart-item__meta">
                           Size: <strong>{item.size}</strong> · {formatPKR(item.product.price)} each
                         </p>
-                        <p className={`cart-item__stock stock--${item.product.stock_status}`}>
-                          {stockLabel(item.product.stock_status)}
+                        <p
+                          className={`cart-item__stock stock--${
+                            isSoldOut(item.product) ? 'sold_out' : item.product.stock_status
+                          }`}
+                        >
+                          {stockNote(item.product)}
                         </p>
                         <div className="cart-item__row">
                           <div className="qty qty--sm" aria-label={`Quantity for ${item.product.name}`}>
@@ -236,7 +240,15 @@ export default function CartDrawer() {
                             <button
                               type="button"
                               onClick={() => updateQuantity(item.product.id, item.size, item.quantity + 1)}
-                              disabled={item.quantity >= 20}
+                              disabled={
+                                item.quantity >=
+                                Math.min(
+                                  20,
+                                  item.product.stock_status === 'in_stock' && hasTrackedStock(item.product)
+                                    ? Math.max(item.quantity, Number(item.product.stock_quantity))
+                                    : 20,
+                                )
+                              }
                               aria-label={`Increase quantity of ${item.product.name}`}
                               data-testid={`cart-plus-${item.product.id}`}
                             >

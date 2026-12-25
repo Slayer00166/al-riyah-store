@@ -18,6 +18,7 @@ import {
   listProducts,
   updateOrderStatus,
   updateProduct,
+  updateProductStock,
 } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -131,6 +132,15 @@ function cleanString(value, maxLength = 500) {
   return String(value ?? '').trim().slice(0, maxLength);
 }
 
+function normalizeStockQuantity(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const quantity = Number(value);
+  if (!Number.isInteger(quantity) || quantity < 0 || quantity > 100000) {
+    throw new ValidationError('Stock quantity must be a whole number from 0 to 100,000, or left blank.');
+  }
+  return quantity;
+}
+
 function isSafeHttpUrl(value) {
   try {
     const url = new URL(value);
@@ -194,6 +204,7 @@ function normalizeProductInput(body = {}) {
     badge,
     image_url: imageUrl,
     stock_status: stockStatus,
+    stock_quantity: normalizeStockQuantity(body.stock_quantity),
     instagram_url: instagramUrl,
   };
 }
@@ -405,6 +416,27 @@ export function createApp({
   app.put('/api/admin/products/:id', async (req, res) => {
     const input = normalizeProductInput(req.body);
     const product = await updateProduct(db, req.params.id, input);
+    if (!product) return res.status(404).json({ error: 'Piece not found.' });
+    return res.json({ product });
+  });
+
+  app.patch('/api/admin/products/:id/stock', async (req, res) => {
+    const body = req.body || {};
+    const input = {};
+    if ('stock_status' in body) {
+      const stockStatus = cleanString(body.stock_status, 30);
+      if (!STOCK_STATUSES.includes(stockStatus)) {
+        throw new ValidationError('Please choose a valid availability status.');
+      }
+      input.stock_status = stockStatus;
+    }
+    if ('stock_quantity' in body) {
+      input.stock_quantity = normalizeStockQuantity(body.stock_quantity);
+    }
+    if (Object.keys(input).length === 0) {
+      throw new ValidationError('Choose a status or a quantity to update.');
+    }
+    const product = await updateProductStock(db, req.params.id, input);
     if (!product) return res.status(404).json({ error: 'Piece not found.' });
     return res.json({ product });
   });

@@ -1,4 +1,5 @@
 import Header from '../components/Header.jsx';
+import GreetingBar from '../components/GreetingBar.jsx';
 import Hero from '../components/Hero.jsx';
 import TrustStrip from '../components/TrustStrip.jsx';
 import ProfileSection from '../components/ProfileSection.jsx';
@@ -14,6 +15,7 @@ import CartDrawer from '../components/CartDrawer.jsx';
 export default function Home() {
   return (
     <>
+      <GreetingBar />
       <Header />
       <main>
         <Hero />

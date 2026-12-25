@@ -1,9 +1,14 @@
 import { Eye, Plus } from 'lucide-react';
-import { formatPKR, stockLabel } from '../lib/format.js';
+import { formatPKR, hasTrackedStock, isSoldOut, stockNote } from '../lib/format.js';
 
 export default function ProductCard({ product, onOpen, onQuickAdd }) {
-  const soldOut = product.stock_status === 'sold_out';
+  const soldOut = isSoldOut(product);
   const singleOption = product.sizes.length === 1;
+  const lowStock =
+    !soldOut &&
+    product.stock_status === 'in_stock' &&
+    hasTrackedStock(product) &&
+    Number(product.stock_quantity) <= 3;
   const actionLabel = soldOut ? 'Sold out' : singleOption ? 'Add to bag' : 'Select size';
 
   return (
@@ -13,6 +18,7 @@ export default function ProductCard({ product, onOpen, onQuickAdd }) {
         <div className="pcard__badges">
           {product.badge && <span className="badge">{product.badge}</span>}
           {product.stock_status === 'made_to_order' && <span className="badge badge--soft">Made to order</span>}
+          {lowStock && <span className="badge badge--low">Only {Number(product.stock_quantity)} left</span>}
           {soldOut && <span className="badge badge--dark">Sold out</span>}
         </div>
         <button
@@ -31,7 +37,9 @@ export default function ProductCard({ product, onOpen, onQuickAdd }) {
       <div className="pcard__body">
         <div className="pcard__topline">
           <span className="pcard__cat">{product.category}</span>
-          <span className={`stock stock--${product.stock_status}`}>{stockLabel(product.stock_status)}</span>
+          <span className={`stock stock--${soldOut ? 'sold_out' : product.stock_status}`}>
+            {lowStock ? 'In stock' : stockNote(product)}
+          </span>
         </div>
         <h3 className="pcard__name">
           <button type="button" onClick={() => onOpen(product)}>

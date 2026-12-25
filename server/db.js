@@ -54,6 +54,8 @@ function rowToProduct(row) {
     badge: row.badge || '',
     image_url: row.image_url,
     stock_status: row.stock_status,
+    stock_quantity:
+      row.stock_quantity === null || row.stock_quantity === undefined ? null : Number(row.stock_quantity),
     instagram_url: row.instagram_url || '',
     sort_order: Number(row.sort_order || 0),
     created_at: row.created_at,
@@ -74,6 +76,7 @@ const SCHEMA = [
     badge TEXT NOT NULL DEFAULT '',
     image_url TEXT NOT NULL,
     stock_status TEXT NOT NULL DEFAULT 'in_stock',
+    stock_quantity INTEGER,
     instagram_url TEXT NOT NULL DEFAULT '',
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
@@ -108,9 +111,19 @@ const SCHEMA = [
 const INSERT_PRODUCT_SQL = `
   INSERT INTO products (
     slug, name, category, price, description, fabric, sizes, badge,
-    image_url, stock_status, instagram_url, sort_order, created_at, updated_at
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    image_url, stock_status, stock_quantity, instagram_url, sort_order, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;
+
+// Older databases predate stock_quantity; add the column on first boot.
+async function ensureProductColumns(db) {
+  try {
+    await db.get('SELECT stock_quantity FROM products LIMIT 1');
+  } catch (error) {
+    if (!/no such column/i.test(String(error?.message || ''))) throw error;
+    await db.run('ALTER TABLE products ADD COLUMN stock_quantity INTEGER');
+  }
+}
 
 function toNumber(value) {
   return typeof value === 'bigint' ? Number(value) : Number(value ?? 0);
@@ -204,6 +217,7 @@ export async function openDatabase({ dbPath = process.env.DB_PATH || DEFAULT_DB_
     : createLocalAdapter(dbPath);
 
   await db.batch(SCHEMA.map((sql) => ({ sql })));
+  await ensureProductColumns(db);
 
   if (seed) {
     const { count } = await db.get('SELECT COUNT(*) AS count FROM products');
@@ -222,6 +236,7 @@ export async function openDatabase({ dbPath = process.env.DB_PATH || DEFAULT_DB_
           product.badge,
           product.image_url,
           product.stock_status,
+          product.stock_quantity ?? null,
           product.instagram_url,
           index + 1,
           timestamp,
@@ -275,6 +290,7 @@ export async function createProduct(db, input) {
     input.badge || '',
     input.image_url,
     input.stock_status || 'in_stock',
+    input.stock_quantity ?? null,
     input.instagram_url || '',
     Number(next),
     timestamp,
@@ -289,7 +305,7 @@ export async function updateProduct(db, id, input) {
   await db.run(
     `UPDATE products SET
       name = ?, category = ?, price = ?, description = ?, fabric = ?, sizes = ?,
-      badge = ?, image_url = ?, stock_status = ?, instagram_url = ?, updated_at = ?
+      badge = ?, image_url = ?, stock_status = ?, stock_quantity = ?, instagram_url = ?, updated_at = ?
     WHERE id = ?`,
     [
       input.name,
@@ -301,12 +317,38 @@ export async function updateProduct(db, id, input) {
       input.badge || '',
       input.image_url,
       input.stock_status || 'in_stock',
+      input.stock_quantity ?? null,
       input.instagram_url || '',
       nowIso(),
       existing.id,
     ],
   );
   return getProduct(db, existing.id);
+}
+
+export async function updateProductStock(db, id, input) {
+  const existing = await getProduct(db, id);
+  if (!existing) return null;
+  const stockStatus = input.stock_status ?? existing.stock_status;
+  const stockQuantity = input.stock_quantity !== undefined ? input.stock_quantity : existing.stock_quantity;
+  await db.run('UPDATE products SET stock_status = ?, stock_quantity = ?, updated_at = ? WHERE id = ?', [
+    stockStatus,
+    stockQuantity,
+    nowIso(),
+    existing.id,
+  ]);
+  return getProduct(db, existing.id);
+}
+
+export function isProductSoldOut(product) {
+  if (!product) return true;
+  if (product.stock_status === 'sold_out') return true;
+  return (
+    product.stock_status === 'in_stock' &&
+    product.stock_quantity !== null &&
+    product.stock_quantity !== undefined &&
+    Number(product.stock_quantity) <= 0
+  );
 }
 
 export async function deleteProduct(db, id) {
@@ -336,6 +378,7 @@ async function normalizeOrderItems(db, rawItems) {
   }
 
   const merged = new Map();
+  const stockById = new Map();
   for (const item of rawItems.slice(0, 40)) {
     const productId = Number(item?.productId);
     const quantity = Number(item?.quantity);
@@ -349,8 +392,11 @@ async function normalizeOrderItems(db, rawItems) {
     if (!product) {
       throw new ValidationError('One of the pieces in your bag is no longer available. Please refresh your bag.');
     }
-    if (product.stock_status === 'sold_out') {
+    if (isProductSoldOut(product)) {
       throw new ValidationError(`${product.name} is currently sold out.`);
+    }
+    if (product.stock_status === 'in_stock' && product.stock_quantity !== null) {
+      stockById.set(product.id, { available: Number(product.stock_quantity), name: product.name });
     }
     const size = String(item?.size || '').trim() || product.sizes[0];
     if (!product.sizes.includes(size)) {
@@ -373,6 +419,18 @@ async function normalizeOrderItems(db, rawItems) {
   }
 
   const items = [...merged.values()];
+  for (const [productId, stock] of stockById) {
+    const wanted = items
+      .filter((item) => item.productId === productId)
+      .reduce((sum, item) => sum + item.quantity, 0);
+    if (wanted > stock.available) {
+      throw new ValidationError(
+        stock.available === 1
+          ? `Only 1 of ${stock.name} is left in stock.`
+          : `Only ${stock.available} of ${stock.name} are left in stock.`,
+      );
+    }
+  }
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   if (totalQuantity > 40) {
     throw new ValidationError('Please split orders of more than 40 pieces into separate requests on WhatsApp.');
