@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Check,
   ClipboardList,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
   Loader2,
+  Lock,
+  LogOut,
   Package,
   Pencil,
   Plus,
   Search,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { SITE } from '../data/site.js';
@@ -29,6 +34,8 @@ const ORDER_STATUS_LABELS = {
   cancelled: 'Cancelled',
 };
 
+const STUDIO_TABS = ['products', 'orders', 'customers'];
+
 const EMPTY_PRODUCT = {
   name: '',
   category: '',
@@ -42,10 +49,181 @@ const EMPTY_PRODUCT = {
   instagram_url: '',
 };
 
-export default function Admin() {
-  const { products, productsLoading, productsError, refreshProducts, showToast } = useStore();
+function initials(name) {
+  return (
+    String(name || '')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || '?'
+  );
+}
 
-  const [tab, setTab] = useState('products');
+export default function Admin() {
+  const { studioReady, studioAuthed } = useStore();
+
+  if (!studioReady) {
+    return (
+      <div className="adm adm-login">
+        <header className="adm__top">
+          <Link to="/" className="brand brand--adm">
+            <Rosette size={36} className="brand__mark" />
+            <span className="brand__text">
+              <span className="brand__name">AL RIYAH</span>
+              <span className="brand__sub">Studio</span>
+            </span>
+          </Link>
+        </header>
+        <main className="adm-login__main">
+          <div className="adm-empty">
+            <Loader2 size={24} className="spin" />
+            <p>Checking your studio session...</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!studioAuthed) return <AdminLogin />;
+
+  return <Studio />;
+}
+
+function AdminLogin() {
+  const { studioLogin, showToast } = useStore();
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const idRef = useRef(null);
+
+  useEffect(() => {
+    idRef.current?.focus();
+  }, []);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const cleanId = id.trim();
+    if (!cleanId || !password) {
+      setError('Please enter your admin ID and password.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await studioLogin(cleanId, password);
+      showToast('Signed in to the studio');
+    } catch (loginError) {
+      setError(loginError.message || 'Could not sign in. Please try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="adm adm-login">
+      <header className="adm__top">
+        <Link to="/" className="brand brand--adm">
+          <Rosette size={36} className="brand__mark" />
+          <span className="brand__text">
+            <span className="brand__name">AL RIYAH</span>
+            <span className="brand__sub">Studio</span>
+          </span>
+        </Link>
+        <div className="adm__top-actions">
+          <Link to="/" className="btn btn--ghost btn--sm">
+            <ArrowLeft size={15} />
+            Storefront
+          </Link>
+        </div>
+      </header>
+
+      <main className="adm-login__main">
+        <div className="adm-login__card" data-testid="admin-login-card">
+          <p className="eyebrow">Studio access</p>
+          <h1>
+            Admin <em>sign in.</em>
+          </h1>
+          <p className="adm-login__lead">
+            Sign in to open orders, customer details and the product studio. The storefront stays public for
+            everyone else.
+          </p>
+          <form className="adm-login__form" onSubmit={handleSubmit} noValidate>
+            <label className="field" htmlFor="studio-id">
+              <span>Admin ID</span>
+              <input
+                ref={idRef}
+                id="studio-id"
+                type="text"
+                value={id}
+                onChange={(event) => {
+                  setId(event.target.value);
+                  if (error) setError('');
+                }}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck="false"
+                placeholder="Enter your admin ID"
+                disabled={busy}
+                data-testid="admin-login-id"
+              />
+            </label>
+            <label className="field" htmlFor="studio-password">
+              <span>Password</span>
+              <div className="secret-field">
+                <input
+                  id="studio-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (error) setError('');
+                  }}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  disabled={busy}
+                  data-testid="admin-login-password"
+                />
+                <button
+                  type="button"
+                  className="secret-field__toggle"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </label>
+            {error && (
+              <p className="form-error" role="alert" data-testid="admin-login-error">
+                {error}
+              </p>
+            )}
+            <button type="submit" className="btn btn--primary btn--block" disabled={busy} data-testid="admin-login-submit">
+              {busy ? <Loader2 size={16} className="spin" /> : <Lock size={15} />}
+              {busy ? 'Checking...' : 'Sign in to the studio'}
+            </button>
+          </form>
+          <p className="adm-login__note">
+            <Lock size={12} />
+            Only the studio needs this login. Browsing and ordering stay open to everyone.
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Studio() {
+  const { products, productsLoading, productsError, refreshProducts, showToast, studioLogout, studioExpired } = useStore();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab = STUDIO_TABS.includes(tabParam) ? tabParam : 'products';
+
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
@@ -63,15 +241,43 @@ export default function Admin() {
       setOrders(Array.isArray(data?.orders) ? data.orders : []);
       setOrdersError('');
     } catch (error) {
+      if (error?.status === 401) {
+        studioExpired();
+        return;
+      }
       setOrdersError(error.message || 'Could not load orders.');
     } finally {
       setOrdersLoading(false);
     }
-  }, []);
+  }, [studioExpired]);
 
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+
+  function selectTab(next) {
+    setSearch('');
+    setSearchParams(next === 'products' ? {} : { tab: next }, { replace: true });
+    if (next === 'orders' || next === 'customers') loadOrders({ quiet: true });
+  }
+
+  function handleStudioError(error, fallback) {
+    if (error?.status === 401) {
+      studioExpired();
+      showToast('Your studio session ended. Please sign in again.', 'error');
+      return;
+    }
+    showToast(error.message || fallback, 'error');
+  }
+
+  async function handleSignOut() {
+    try {
+      await studioLogout();
+      showToast('Signed out of the studio');
+    } catch (error) {
+      showToast(error.message || 'Could not sign out. Please try again.', 'error');
+    }
+  }
 
   async function confirmDeleteProduct() {
     if (!deleteProductTarget) return;
@@ -82,7 +288,7 @@ export default function Admin() {
       showToast(`${deleteProductTarget.name} removed from the collection`);
       setDeleteProductTarget(null);
     } catch (error) {
-      showToast(error.message || 'Could not delete the piece', 'error');
+      handleStudioError(error, 'Could not delete the piece');
     } finally {
       setBusy(false);
     }
@@ -97,7 +303,7 @@ export default function Admin() {
       showToast(`Order ${deleteOrderTarget.reference} deleted`);
       setDeleteOrderTarget(null);
     } catch (error) {
-      showToast(error.message || 'Could not delete the order', 'error');
+      handleStudioError(error, 'Could not delete the order');
     } finally {
       setBusy(false);
     }
@@ -109,7 +315,7 @@ export default function Admin() {
       setOrders((current) => current.map((entry) => (entry.id === order.id ? data.order : entry)));
       showToast(`${order.reference} marked ${ORDER_STATUS_LABELS[data.order.status] || data.order.status}`);
     } catch (error) {
-      showToast(error.message || 'Could not update the order status', 'error');
+      handleStudioError(error, 'Could not update the order status');
     }
   }
 
@@ -138,8 +344,56 @@ export default function Admin() {
     );
   }, [orders, search]);
 
+  const customers = useMemo(() => {
+    const map = new Map();
+    for (const order of orders) {
+      const digits = (order.phone || '').replace(/[^\d+]/g, '');
+      const key = digits
+        ? `p:${digits}`
+        : `n:${order.customer_name.toLowerCase()}|${order.city.toLowerCase()}`;
+      let entry = map.get(key);
+      if (!entry) {
+        entry = {
+          key,
+          name: order.customer_name,
+          phone: order.phone || '',
+          city: order.city,
+          country: order.country,
+          orderCount: 0,
+          total: 0,
+          references: [],
+          lastOrderAt: order.created_at,
+          lastStatus: order.status,
+        };
+        map.set(key, entry);
+      }
+      entry.orderCount += 1;
+      entry.references.push(order.reference);
+      if (order.status !== 'cancelled') entry.total += order.subtotal;
+    }
+    return [...map.values()];
+  }, [orders]);
+
+  const filteredCustomers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return customers;
+    return customers.filter((customer) =>
+      [customer.name, customer.phone, customer.city, customer.country, customer.references.join(' ')]
+        .join(' ')
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [customers, search]);
+
   const inStockCount = products.filter((product) => product.stock_status === 'in_stock').length;
   const newOrders = orders.filter((order) => order.status === 'new').length;
+  const searchPlaceholder =
+    tab === 'products'
+      ? 'Search pieces...'
+      : tab === 'orders'
+        ? 'Search orders, names, cities...'
+        : 'Search customers, phones, cities...';
+  const searchLabel = tab === 'products' ? 'Search pieces' : tab === 'orders' ? 'Search orders' : 'Search customers';
 
   return (
     <div className="adm">
@@ -156,6 +410,10 @@ export default function Admin() {
             <ArrowLeft size={15} />
             Storefront
           </Link>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={handleSignOut} data-testid="admin-signout">
+            <LogOut size={15} />
+            Sign out
+          </button>
         </div>
       </header>
 
@@ -219,10 +477,7 @@ export default function Admin() {
               role="tab"
               aria-selected={tab === 'products'}
               className={`adm__tab ${tab === 'products' ? 'is-active' : ''}`}
-              onClick={() => {
-                setTab('products');
-                setSearch('');
-              }}
+              onClick={() => selectTab('products')}
               data-testid="admin-tab-products"
             >
               <Package size={17} />
@@ -234,16 +489,24 @@ export default function Admin() {
               role="tab"
               aria-selected={tab === 'orders'}
               className={`adm__tab ${tab === 'orders' ? 'is-active' : ''}`}
-              onClick={() => {
-                setTab('orders');
-                setSearch('');
-                loadOrders({ quiet: true });
-              }}
+              onClick={() => selectTab('orders')}
               data-testid="admin-tab-orders"
             >
               <ClipboardList size={17} />
               Orders
               <span>{orders.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'customers'}
+              className={`adm__tab ${tab === 'customers' ? 'is-active' : ''}`}
+              onClick={() => selectTab('customers')}
+              data-testid="admin-tab-customers"
+            >
+              <Users size={17} />
+              Customers
+              <span>{customers.length}</span>
             </button>
           </div>
 
@@ -253,8 +516,8 @@ export default function Admin() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder={tab === 'products' ? 'Search pieces...' : 'Search orders, names, cities...'}
-              aria-label={tab === 'products' ? 'Search pieces' : 'Search orders'}
+              placeholder={searchPlaceholder}
+              aria-label={searchLabel}
               data-testid="admin-search"
             />
           </label>
@@ -466,6 +729,85 @@ export default function Admin() {
             )}
           </section>
         )}
+
+        {tab === 'customers' && (
+          <section className="adm-panel" aria-label="Customers">
+            {ordersLoading && orders.length === 0 && (
+              <div className="adm-empty">
+                <Loader2 size={24} className="spin" />
+                <p>Loading customers...</p>
+              </div>
+            )}
+
+            {!ordersLoading && ordersError && (
+              <div className="adm-empty">
+                <p>{ordersError}</p>
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => loadOrders()}>
+                  Try again
+                </button>
+              </div>
+            )}
+
+            {!ordersLoading && !ordersError && filteredCustomers.length === 0 && (
+              <div className="adm-empty">
+                <Users size={26} />
+                <h3>{customers.length === 0 ? 'No customers yet.' : 'No customers match that search.'}</h3>
+                <p>
+                  {customers.length === 0
+                    ? 'Every order saved from the storefront adds its customer here with contact and order history.'
+                    : 'Try a name, phone number, city or order reference.'}
+                </p>
+              </div>
+            )}
+
+            {filteredCustomers.length > 0 && (
+              <div className="adm-list">
+                <div className="adm-row adm-row--head adm-row--customers" aria-hidden="true">
+                  <span>Customer</span>
+                  <span>Phone</span>
+                  <span>City</span>
+                  <span>Orders</span>
+                  <span>Total</span>
+                </div>
+                {filteredCustomers.map((customer) => (
+                  <div className="adm-row adm-row--customers" key={customer.key} data-testid="customer-row">
+                    <div className="adm-cust">
+                      <span className="adm-cust__avatar" aria-hidden="true">
+                        {initials(customer.name)}
+                      </span>
+                      <div>
+                        <h3>{customer.name}</h3>
+                        <p>
+                          Last order {formatDateTime(customer.lastOrderAt)} ·{' '}
+                          {ORDER_STATUS_LABELS[customer.lastStatus] || customer.lastStatus}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="adm-cell" data-label="Phone">
+                      {customer.phone ? (
+                        <a href={`tel:${customer.phone.replace(/[^\d+]/g, '')}`}>{customer.phone}</a>
+                      ) : (
+                        <span className="adm-cell__muted">Not shared</span>
+                      )}
+                    </div>
+                    <div className="adm-cell" data-label="City">
+                      <strong>{customer.city}</strong>
+                      <small>{customer.country}</small>
+                    </div>
+                    <div className="adm-cell" data-label="Orders">
+                      <strong>{customer.orderCount}</strong>
+                      <small>{customer.references.join(', ')}</small>
+                    </div>
+                    <div className="adm-cell" data-label="Total">
+                      <strong>{formatPKR(customer.total)}</strong>
+                      <small>Indicative</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       {formTarget && (
@@ -473,6 +815,7 @@ export default function Admin() {
           product={formTarget.mode === 'edit' ? formTarget.product : null}
           categories={categories}
           onClose={() => setFormTarget(null)}
+          onExpired={studioExpired}
           onSaved={async (saved, mode) => {
             await refreshProducts({ quiet: true });
             setFormTarget(null);
@@ -504,7 +847,7 @@ export default function Admin() {
   );
 }
 
-function ProductFormModal({ product, categories, onClose, onSaved }) {
+function ProductFormModal({ product, categories, onClose, onSaved, onExpired }) {
   const isEdit = Boolean(product);
   const [values, setValues] = useState(() =>
     product
@@ -561,6 +904,10 @@ function ProductFormModal({ product, categories, onClose, onSaved }) {
       const data = await api.uploadImage(file);
       update('image_url', data.url);
     } catch (uploadError) {
+      if (uploadError?.status === 401) {
+        onExpired?.();
+        return;
+      }
       setError(uploadError.message || 'Upload failed. Please try another image.');
     } finally {
       setUploading(false);
@@ -596,6 +943,10 @@ function ProductFormModal({ product, categories, onClose, onSaved }) {
       const data = isEdit ? await api.updateProduct(product.id, payload) : await api.createProduct(payload);
       await onSaved?.(data.product, isEdit ? 'edit' : 'create');
     } catch (saveError) {
+      if (saveError?.status === 401) {
+        onExpired?.();
+        return;
+      }
       setError(saveError.message || 'Could not save the piece. Please try again.');
       setSaving(false);
     }

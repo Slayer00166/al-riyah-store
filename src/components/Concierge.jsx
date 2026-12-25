@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ArrowUpRight, MapPin, Send } from 'lucide-react';
-import { CONCIERGE_INTERESTS, SITE, whatsappLink } from '../data/site.js';
+import { CONCIERGE_INTERESTS, EXCLUSIVE, SITE, whatsappLink } from '../data/site.js';
 import { useStore } from '../context/StoreContext.jsx';
-import { AjrakDivider, WhatsAppGlyph } from './Glyphs.jsx';
+import { AjrakDivider, InstagramGlyph, WhatsAppGlyph } from './Glyphs.jsx';
 
 export default function Concierge() {
   const { showToast } = useStore();
@@ -52,6 +52,13 @@ export default function Concierge() {
             <p className="concierge__lead">
               Saw a piece on our Instagram or a reel you cannot stop thinking about? Send us a picture of the
               article on WhatsApp for price and details — we will help you choose the fabric, size and finish.
+            </p>
+            <p className="concierge__atelier">
+              Planning a wedding or a custom outfit? Our bespoke atelier{' '}
+              <a className="text-link text-link--light" href={EXCLUSIVE.url} target="_blank" rel="noopener noreferrer">
+                <InstagramGlyph size={13} />@{EXCLUSIVE.handle}
+              </a>{' '}
+              takes made-to-order formals and bridal requests.
             </p>
             <ul className="concierge__points">
               <li>

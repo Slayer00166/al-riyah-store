@@ -5,6 +5,7 @@ import ProfileSection from '../components/ProfileSection.jsx';
 import Collection from '../components/Collection.jsx';
 import CraftSection from '../components/CraftSection.jsx';
 import Lookbook from '../components/Lookbook.jsx';
+import ExclusiveSection from '../components/ExclusiveSection.jsx';
 import Concierge from '../components/Concierge.jsx';
 import Footer from '../components/Footer.jsx';
 import WhatsAppFab from '../components/WhatsAppFab.jsx';
@@ -21,6 +22,7 @@ export default function Home() {
         <Collection />
         <CraftSection />
         <Lookbook />
+        <ExclusiveSection />
         <Concierge />
       </main>
       <Footer />

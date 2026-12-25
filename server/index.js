@@ -25,6 +25,7 @@ const server = app.listen(port, () => {
   console.log(`Studio dashboard: http://localhost:${port}/admin`);
   console.log(`Database: ${process.env.TURSO_DATABASE_URL ? 'Turso' : 'local SQLite'}`);
   console.log(`Uploads: ${process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? 'Vercel Blob' : 'local disk'}`);
+  console.log(`Studio login: ${process.env.ADMIN_ID && process.env.ADMIN_PASSWORD ? 'password protected' : 'disabled (set ADMIN_ID and ADMIN_PASSWORD)'}`);
 });
 
 function shutdown() {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, MapPin } from 'lucide-react';
-import { SITE, whatsappLink } from '../data/site.js';
+import { EXCLUSIVE, SITE, whatsappLink } from '../data/site.js';
 import { InstagramGlyph, Rosette, WhatsAppGlyph } from './Glyphs.jsx';
 
 export default function Footer() {
@@ -39,6 +39,7 @@ export default function Footer() {
           <a href="#collection">The Collection</a>
           <a href="#craft">The Craft</a>
           <a href="#lookbook">Lookbook</a>
+          <a href="#exclusive">Exclusive &amp; bespoke</a>
           <a href="#instagram">@{SITE.instagramHandle}</a>
         </div>
 
@@ -64,6 +65,11 @@ export default function Footer() {
           <a href={SITE.instagramUrl} target="_blank" rel="noopener noreferrer">
             <InstagramGlyph size={14} />
             @{SITE.instagramHandle}
+            <ArrowUpRight size={13} />
+          </a>
+          <a href={EXCLUSIVE.url} target="_blank" rel="noopener noreferrer">
+            <InstagramGlyph size={14} />
+            @{EXCLUSIVE.handle}
             <ArrowUpRight size={13} />
           </a>
         </div>

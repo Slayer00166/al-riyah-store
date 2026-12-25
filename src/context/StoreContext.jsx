@@ -37,6 +37,7 @@ export function StoreProvider({ children }) {
   const [cart, setCart] = useState(readStoredCart);
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const [studio, setStudio] = useState({ ready: false, authenticated: false });
   const toastTimer = useRef(null);
 
   const showToast = useCallback((message, tone = 'success') => {
@@ -69,6 +70,36 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     refreshProducts();
   }, [refreshProducts]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .studioSession()
+      .then((data) => {
+        if (active) setStudio({ ready: true, authenticated: Boolean(data?.authenticated) });
+      })
+      .catch(() => {
+        if (active) setStudio({ ready: true, authenticated: false });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const studioLogin = useCallback(async (id, password) => {
+    const data = await api.studioLogin(id, password);
+    setStudio({ ready: true, authenticated: Boolean(data?.authenticated) });
+    return data;
+  }, []);
+
+  const studioLogout = useCallback(async () => {
+    await api.studioLogout();
+    setStudio({ ready: true, authenticated: false });
+  }, []);
+
+  const studioExpired = useCallback(() => {
+    setStudio({ ready: true, authenticated: false });
+  }, []);
 
   useEffect(() => {
     try {
@@ -169,6 +200,11 @@ export function StoreProvider({ children }) {
       toast,
       showToast,
       dismissToast,
+      studioReady: studio.ready,
+      studioAuthed: studio.authenticated,
+      studioLogin,
+      studioLogout,
+      studioExpired,
     }),
     [
       products,
@@ -187,6 +223,10 @@ export function StoreProvider({ children }) {
       toast,
       showToast,
       dismissToast,
+      studio,
+      studioLogin,
+      studioLogout,
+      studioExpired,
     ],
   );
 

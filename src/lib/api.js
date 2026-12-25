@@ -36,6 +36,15 @@ export const api = {
   createOrder(payload) {
     return request('/api/orders', { method: 'POST', body: payload });
   },
+  studioSession() {
+    return request('/api/admin/session');
+  },
+  studioLogin(id, password) {
+    return request('/api/admin/login', { method: 'POST', body: { id, password } });
+  },
+  studioLogout() {
+    return request('/api/admin/logout', { method: 'POST' });
+  },
   listOrders() {
     return request('/api/admin/orders');
   },

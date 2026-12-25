@@ -43,6 +43,90 @@ export function highlightUrl(id) {
   return `https://www.instagram.com/stories/highlights/${id}/`;
 }
 
+export const EXCLUSIVE = {
+  name: 'Al Riyah Exclusive',
+  handle: 'alriyah_exclusive',
+  url: 'https://www.instagram.com/alriyah_exclusive/',
+  category: 'Custom · Bridal · Formals',
+  location: 'Bahria Town, Phase 3, Islamabad',
+  bio: ['Where fashion meets your imagination', 'Formals, wedding & customized dresses'],
+  stats: { posts: '103', followers: '123', following: '28' },
+  posts: [
+    {
+      image: '/images/instagram-exclusive/01-DfWUZb5oWni.jpg',
+      title: 'Rust silk with hand-embroidered lotus',
+      meta: 'Custom piece',
+      url: 'https://www.instagram.com/reel/DfWUZb5oWni/',
+    },
+    {
+      image: '/images/instagram-exclusive/02-DfWUZqqoAHL.jpg',
+      title: 'Rose-gold tissue with pearl buttons',
+      meta: 'Bridal & formals',
+      url: 'https://www.instagram.com/reel/DfWUZqqoAHL/',
+    },
+    {
+      image: '/images/instagram-exclusive/03-Db88VlTINSU.jpg',
+      title: 'Ice blue shaffoon with kora dabka',
+      meta: 'USA client order',
+      url: 'https://www.instagram.com/reel/Db88VlTINSU/',
+    },
+    {
+      image: '/images/instagram-exclusive/04-DbbPa7-owwc.jpg',
+      title: 'Embroidered lawn with block print',
+      meta: 'UK client order',
+      url: 'https://www.instagram.com/reel/DbbPa7-owwc/',
+    },
+    {
+      image: '/images/instagram-exclusive/05-DbbOsQpIknf.jpg',
+      title: 'Floral block print on pure shaffoon',
+      meta: 'UK client order',
+      url: 'https://www.instagram.com/reel/DbbOsQpIknf/',
+    },
+    {
+      image: '/images/instagram-exclusive/06-Da7W52jIKHd.jpg',
+      title: 'Hand-printing a client order',
+      meta: 'In the atelier',
+      url: 'https://www.instagram.com/reel/Da7W52jIKHd/',
+    },
+    {
+      image: '/images/instagram-exclusive/07-Da7VOTzPeai.jpg',
+      title: 'Carved block, stamped by hand',
+      meta: 'In the atelier',
+      url: 'https://www.instagram.com/reel/Da7VOTzPeai/',
+    },
+    {
+      image: '/images/instagram-exclusive/08-DZxzMxMo-oG.jpg',
+      title: 'Floral tulle with sequin & dabka',
+      meta: 'Custom order in process',
+      url: 'https://www.instagram.com/reel/DZxzMxMo-oG/',
+    },
+    {
+      image: '/images/instagram-exclusive/09-DXty34ciNW9.jpg',
+      title: 'Gold beadwork on black',
+      meta: 'Hand embellishment',
+      url: 'https://www.instagram.com/reel/DXty34ciNW9/',
+    },
+    {
+      image: '/images/instagram-exclusive/10-DXtyqixCEEF.jpg',
+      title: 'Sequin work, stitched by hand',
+      meta: 'Wedding order in process',
+      url: 'https://www.instagram.com/reel/DXtyqixCEEF/',
+    },
+    {
+      image: '/images/instagram-exclusive/11-DXdZJQkAmWG.jpg',
+      title: 'Emerald embroidery, block-print dupatta',
+      meta: 'Client order',
+      url: 'https://www.instagram.com/reel/DXdZJQkAmWG/',
+    },
+    {
+      image: '/images/instagram-exclusive/12-DXdZHnLAuxY.jpg',
+      title: 'Green on white, finished for a client',
+      meta: 'Client order',
+      url: 'https://www.instagram.com/reel/DXdZHnLAuxY/',
+    },
+  ],
+};
+
 export const CATEGORY_ORDER = ['Shawls', 'Suits & Sets', 'Sarees', 'Kaftans', 'Fabrics'];
 
 export const CRAFT_PILLARS = [
